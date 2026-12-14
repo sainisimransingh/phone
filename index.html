@@ -1,0 +1,1152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="color-scheme" content="light dark" />
+    <!-- Home-screen app: Add to Home Screen in Safari, then it launches
+         standalone full-screen — no browser bars, like a real call. -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Phone" />
+    <meta name="theme-color" content="#2c6ca4" />
+    <script>
+      /* Standalone = launched from the home screen. Flag it before first
+         paint so the fake status bar never flashes under the real one. */
+      (function () {
+        try {
+          if (window.matchMedia("(display-mode: standalone)").matches ||
+              window.navigator.standalone === true) {
+            document.documentElement.classList.add("standalone");
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="icon" href="data:," />
+    <title>Fake Phone Call</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f2f2f7;
+        --card: #ffffff;
+        --card-2: #e9e9ee;
+        --ink: #111114;
+        --muted: #6e6e76;
+        --line: rgba(60,60,67,.14);
+        --green: #30d158;
+        --green-dark: #1fae45;
+        --red: #ff3b30;
+        --blue: #0a84ff;
+        --shadow: 0 10px 30px rgba(0,0,0,.08);
+        /* blurred wallpaper: deep blue up top, blue-grey/purple middle,
+           dark blue lower, warm brown at the very bottom */
+        --call-bg:
+          radial-gradient(115% 42% at 88% 106%, rgba(140,102,55,.68), rgba(133,98,54,0) 62%),
+          radial-gradient(95% 40% at 8% 76%, rgba(34,76,114,.55), rgba(34,76,114,0) 66%),
+          radial-gradient(80% 30% at 50% 46%, rgba(88,78,102,.35), rgba(88,78,102,0) 70%),
+          linear-gradient(180deg,
+            #2c6ca4 0%, #376d97 11%, #4c657f 24%, #4d4e5e 40%,
+            #414457 54%, #2f4359 70%, #31414f 82%, #55452f 93%, #66502f 100%);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #000000;
+          --card: #1c1c1e;
+          --card-2: #2c2c2e;
+          --ink: #f5f5f7;
+          --muted: #98989f;
+          --line: rgba(235,235,245,.14);
+          --shadow: none;
+        }
+      }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; padding: 0; width: 100%; }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        min-height: 100vh;
+        min-height: 100svh;
+        min-height: 100dvh;
+        padding: 0;
+      }
+      /* While a call (or the wait for one) is up, the page itself is the
+         call wallpaper: no scroll, no bounce, no bars of page background
+         showing at any edge. */
+      html.in-call, body.in-call {
+        overflow: hidden;
+        height: 100%;
+        overscroll-behavior: none;
+        background: var(--call-bg);
+      }
+      button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
+      input { font: inherit; }
+      .app { max-width: 540px; margin: 0 auto; min-height: 100dvh; position: relative; container-type: inline-size; }
+      .view { display: none; min-height: 100dvh; }
+      .view.active { display: flex; flex-direction: column; }
+
+      /* ---------- Setup ---------- */
+      .setup { padding: 28px 20px calc(28px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); }
+      .setup h1 { font-size: 34px; line-height: 1.08; letter-spacing: -.02em; margin: 6px 0 8px; font-weight: 800; }
+      .setup .lede { color: var(--muted); font-size: 16px; line-height: 1.45; margin: 0 0 24px; }
+      .card {
+        background: var(--card); border-radius: 22px; padding: 18px;
+        box-shadow: var(--shadow); margin-bottom: 16px;
+      }
+      .field label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 0 7px 2px; }
+      .field + .field { margin-top: 16px; }
+      .field input {
+        width: 100%; font-size: 17px; padding: 14px 15px; border-radius: 14px;
+        border: 1px solid var(--line); background: var(--bg); color: var(--ink); outline: none;
+      }
+      .field input:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(48,209,88,.22); }
+      .field input.shake { animation: shake .35s ease; border-color: var(--red); }
+      @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+      .chip {
+        padding: 9px 15px; border-radius: 999px; background: var(--card-2);
+        font-size: 15px; font-weight: 600; min-height: 40px;
+      }
+      .chip:active { transform: scale(.96); }
+      .row-label { font-size: 13px; font-weight: 600; color: var(--muted); margin: 20px 0 8px 2px; }
+      .segmented { display: flex; background: var(--card-2); border-radius: 12px; padding: 3px; gap: 3px; }
+      .segmented button {
+        flex: 1; padding: 9px 4px; border-radius: 9px; font-size: 15px; font-weight: 600;
+        color: var(--muted); min-height: 40px; white-space: nowrap;
+      }
+      .segmented button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 5px rgba(0,0,0,.16); }
+      .switch-row {
+        display: flex; align-items: center; justify-content: space-between; gap: 14px;
+        margin-top: 20px; padding: 6px 2px 2px; cursor: pointer; min-height: 44px;
+      }
+      .switch-row .t { font-size: 16px; font-weight: 600; }
+      .switch-row .s { font-size: 13px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+      .switch { position: relative; width: 52px; height: 32px; flex: none; }
+      .switch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+      .switch .track {
+        position: absolute; inset: 0; border-radius: 999px; background: var(--card-2);
+        transition: background .2s; pointer-events: none;
+      }
+      .switch .track::after {
+        content: ""; position: absolute; top: 2px; left: 2px; width: 28px; height: 28px;
+        border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.25); transition: transform .2s;
+      }
+      .switch input:checked + .track { background: var(--green); }
+      .switch input:checked + .track::after { transform: translateX(20px); }
+      .call-btn {
+        width: 100%; margin-top: 20px; height: 62px; border-radius: 999px;
+        background: var(--green); color: #fff; font-size: 19px; font-weight: 700;
+        display: flex; align-items: center; justify-content: center; gap: 10px;
+        box-shadow: 0 10px 24px rgba(48,209,88,.35);
+      }
+      .call-btn:active { background: var(--green-dark); transform: scale(.985); }
+      .call-btn svg { width: 24px; height: 24px; }
+      .incoming-card h2 { font-size: 20px; margin: 0 0 6px; letter-spacing: -.01em; }
+      .incoming-card p { color: var(--muted); font-size: 15px; line-height: 1.45; margin: 0 0 4px; }
+      .incoming-btn {
+        width: 100%; margin-top: 16px; height: 54px; border-radius: 999px;
+        background: var(--card-2); color: var(--ink); font-size: 17px; font-weight: 700;
+        display: flex; align-items: center; justify-content: center; gap: 9px;
+      }
+      .incoming-btn:active { transform: scale(.985); }
+      .incoming-btn svg { width: 21px; height: 21px; }
+      .lines h2 { font-size: 17px; margin: 0 0 10px; }
+      .lines ul { margin: 0; padding: 0; list-style: none; }
+      .lines li {
+        font-size: 15px; line-height: 1.45; color: var(--muted);
+        padding: 9px 0; border-top: 1px solid var(--line);
+      }
+      .lines li:first-child { border-top: 0; padding-top: 0; }
+      .lines li b { color: var(--ink); font-weight: 600; }
+      .foot-note { color: var(--muted); font-size: 13px; text-align: center; line-height: 1.5; margin: 4px 12px 0; }
+
+      /* ---------- Call screens: real iPhone look, edge to edge ---------- */
+      .call-screen {
+        color: #fff;
+        /* Truly full-screen: pinned to every viewport edge, no frame,
+           no max-width, no radius, no shadow — the wallpaper gradient
+           runs behind the status bar and home indicator too. */
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        max-width: none;
+        height: 100vh;
+        height: 100svh;
+        height: 100dvh;
+        min-height: 100vh;
+        min-height: 100svh;
+        min-height: 100dvh;
+        margin: 0;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+        overflow: hidden;
+        z-index: 50;
+        background: var(--call-bg);
+        padding: 0 0 calc(12cqw + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+        /* a real call screen doesn't scroll, bounce, zoom or select */
+        touch-action: none;
+        overscroll-behavior: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .call-screen > * { position: relative; z-index: 1; }
+      .call-screen *, .waiting * { touch-action: none; }
+      .call-screen:fullscreen, .call-screen:-webkit-full-screen {
+        width: 100%; height: 100%; border-radius: 0; background: var(--call-bg);
+      }
+      .call-screen::backdrop { background: var(--call-bg); }
+      /* Content rows keep phone proportions on wide screens while the
+         wallpaper itself still fills the whole viewport. On a phone
+         these caps never engage. */
+      .call-screen .statusbar,
+      .call-screen .call-head,
+      .call-screen .incoming-head,
+      .call-screen .controls,
+      .call-screen .keypad,
+      .call-screen .incoming-actions,
+      .call-screen .incoming-extras {
+        width: 100%;
+        max-width: 560px;
+        margin-left: auto;
+        margin-right: auto;
+      }
+
+      /* status bar */
+      .statusbar {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: calc(env(safe-area-inset-top,0px) + 3.4cqw) 7cqw 0 10.5cqw;
+        min-height: calc(env(safe-area-inset-top,0px) + 12.5cqw);
+      }
+      .sb-time {
+        font-size: min(4.7cqw, 18px); font-weight: 600; letter-spacing: .01em;
+        font-variant-numeric: tabular-nums; line-height: 1;
+      }
+      .island {
+        position: absolute; left: 50%; top: calc(env(safe-area-inset-top,0px) + 2.8cqw);
+        transform: translateX(-50%);
+        width: min(32.5cqw, 126px); height: min(9.6cqw, 37px);
+        background: #000; border-radius: 999px;
+      }
+      .island::after {
+        content: ""; position: absolute; right: 21%; top: 50%;
+        width: min(2.1cqw, 8px); height: min(2.1cqw, 8px); border-radius: 50%;
+        transform: translateY(-50%); background: #e8760a;
+      }
+      .sb-right { display: flex; align-items: center; gap: 1.7cqw; }
+      .sb-right svg { display: block; }
+      .sb-signal { width: min(4.6cqw, 18px); height: auto; }
+      .sb-wifi { width: min(4.4cqw, 17px); height: auto; }
+      .battery {
+        position: relative; width: min(7.2cqw, 28px); height: min(4cqw, 15.5px);
+        border-radius: min(1.3cqw, 5px); background: rgba(214,226,238,.55);
+        overflow: visible; flex: none;
+      }
+      .battery::after {
+        content: ""; position: absolute; right: -3.5px; top: 50%; transform: translateY(-50%);
+        width: 2.5px; height: 45%; border-radius: 0 2px 2px 0; background: rgba(214,226,238,.55);
+      }
+      .batt-fill {
+        position: absolute; left: 0; top: 0; bottom: 0; width: var(--batt, 13%);
+        border-radius: inherit; background: #fff;
+      }
+      .battery.low .batt-fill { background: #f7c948; }
+      .batt-num {
+        position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+        font-size: min(3.1cqw, 12px); font-weight: 800; color: #101418; line-height: 1;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* name block, top quarter */
+      .call-head { text-align: center; padding: 0 6cqw; margin-top: 13.5cqw; }
+      .caller-status {
+        font-size: min(5.8cqw, 23.5px); font-weight: 500; line-height: 1.25;
+        color: rgba(232,238,246,.62); margin: 0 0 1.2cqw; min-height: 1.25em;
+        font-variant-numeric: tabular-nums;
+      }
+      .caller-name {
+        font-size: min(11.6cqw, 46px); font-weight: 700; letter-spacing: -.015em;
+        line-height: 1.12; margin: 0; overflow-wrap: anywhere;
+      }
+      .avatar {
+        width: 118px; height: 118px; border-radius: 50%; margin: 30px auto 18px;
+        display: none; align-items: center; justify-content: center;
+        font-size: 46px; font-weight: 600; color: #fff;
+        background: linear-gradient(160deg, var(--av1,#8e8e93), var(--av2,#48484a));
+        box-shadow: 0 18px 44px rgba(0,0,0,.45);
+      }
+      .spacer { flex: 1; min-height: 8cqw; }
+
+      /* two rows of three large glass buttons */
+      .controls {
+        display: grid; grid-template-columns: repeat(3, 1fr);
+        row-gap: 6cqw; padding: 0 5cqw; width: 100%;
+      }
+      .ctl {
+        display: flex; flex-direction: column; align-items: center; gap: 2cqw;
+        color: #fff; padding: 0;
+      }
+      .ctl .disc {
+        width: min(20cqw, 86px); height: min(20cqw, 86px); border-radius: 50%;
+        background: rgba(24,32,46,.26);
+        border: 1px solid rgba(255,255,255,.5);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -12px 24px rgba(255,255,255,.05);
+        backdrop-filter: blur(14px) saturate(1.3);
+        -webkit-backdrop-filter: blur(14px) saturate(1.3);
+        display: flex; align-items: center; justify-content: center;
+        transition: background .18s, color .18s, transform .12s;
+      }
+      .ctl .disc svg { width: 44%; height: 44%; }
+      .ctl:active .disc { transform: scale(.95); background: rgba(255,255,255,.32); }
+      .ctl[aria-pressed="true"] .disc { background: #e9f4f8; color: #0b0e12; border-color: rgba(255,255,255,.9); }
+      .ctl .ctl-label { font-size: min(4.1cqw, 16.5px); font-weight: 400; line-height: 1.2; }
+      /* Audio starts filled pale with the black AirPods glyph, like the reference */
+      .ctl.audio .disc svg { width: 47%; height: 47%; }
+      .ctl.facetime .disc svg { width: 54%; height: 54%; }
+      .ctl.facetime .disc { color: #a7b0ba; }
+      .ctl.facetime[aria-pressed="true"] .disc { color: #0b0e12; }
+      /* End: solid red, handset down */
+      .ctl.end-ctl .disc {
+        background: linear-gradient(180deg, #e8262f, #cf1420);
+        border-color: rgba(255,255,255,.35); color: #fff;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.3);
+      }
+      .ctl.end-ctl .disc svg { width: 48%; height: 48%; transform: rotate(135deg); }
+      .ctl.end-ctl:active .disc { background: #b80f1a; }
+
+      /* More menu (add call / contacts) */
+      .more-menu {
+        display: none; align-self: center; margin: 0 auto 5cqw;
+        background: rgba(28,34,48,.42); border: 1px solid rgba(255,255,255,.4);
+        border-radius: 24px; padding: 8px;
+        backdrop-filter: blur(18px) saturate(1.3);
+        -webkit-backdrop-filter: blur(18px) saturate(1.3);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.25);
+      }
+      .more-menu.open { display: flex; gap: 8px; }
+      .more-menu button {
+        display: flex; align-items: center; gap: 9px; color: #fff;
+        font-size: 16px; font-weight: 500; padding: 11px 18px; border-radius: 17px; min-height: 46px;
+      }
+      .more-menu button svg { width: 21px; height: 21px; }
+      .more-menu button[aria-pressed="true"] { background: #e9f4f8; color: #0b0e12; }
+
+      /* keypad */
+      .keypad { display: none; width: 100%; padding: 0 10cqw; }
+      .keypad.open { display: block; }
+      .keypad-display {
+        text-align: center; font-size: min(7.5cqw, 30px); font-weight: 600; letter-spacing: .14em;
+        min-height: 1.35em; margin-bottom: 4cqw; font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+      }
+      .keys { display: grid; grid-template-columns: repeat(3, 1fr); row-gap: 3.6cqw; }
+      .key {
+        width: min(18.5cqw, 76px); height: min(18.5cqw, 76px); border-radius: 50%; margin: 0 auto;
+        background: rgba(24,32,46,.26); border: 1px solid rgba(255,255,255,.45);
+        backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+        color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05;
+      }
+      .key:active { background: rgba(255,255,255,.45); color: #111; }
+      .key .n { font-size: min(7.2cqw, 29px); font-weight: 500; }
+      .key .l { font-size: 10px; letter-spacing: .22em; color: rgba(255,255,255,.65); font-weight: 700; }
+      .keypad-foot {
+        display: flex; align-items: flex-start; justify-content: center; gap: 8cqw; margin-top: 5cqw;
+      }
+      .hide-keypad { color: #fff; font-size: 16px; font-weight: 600; padding: 12px 10px; min-height: 46px; }
+
+      /* video (FaceTime) mode */
+      .self-view {
+        display: none; position: absolute;
+        top: calc(env(safe-area-inset-top,0px) + 16cqw); right: 4.5cqw;
+        width: min(24cqw, 96px); height: min(34cqw, 136px); border-radius: 18px; z-index: 2;
+        background: linear-gradient(165deg, #4a4f5c, #23252c);
+        border: 1px solid rgba(255,255,255,.35);
+        align-items: center; justify-content: center; color: rgba(255,255,255,.55);
+      }
+      .self-view svg { width: 34px; height: 34px; }
+      .call-screen.video .self-view { display: flex; }
+      .call-screen.video .avatar {
+        display: flex; position: absolute; left: 50%; top: 34%;
+        transform: translateX(-50%); margin: 0;
+        width: min(46cqw, 190px); height: min(46cqw, 190px); font-size: 72px; z-index: 1;
+      }
+
+      /* incoming */
+      .incoming-head { text-align: center; padding: 0 6cqw; margin-top: 13.5cqw; }
+      .incoming-head .caller-name { margin-bottom: 1.2cqw; }
+      .incoming-actions {
+        display: flex; justify-content: space-between; width: 100%;
+        padding: 0 13cqw;
+      }
+      .iact { display: flex; flex-direction: column; align-items: center; gap: 2.2cqw; color: #fff; padding: 0; }
+      .iact .disc {
+        width: min(19.5cqw, 80px); height: min(19.5cqw, 80px); border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        border: 1px solid rgba(255,255,255,.35);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.3);
+        transition: transform .12s;
+      }
+      .iact:active .disc { transform: scale(.94); }
+      .iact .disc svg { width: 46%; height: 46%; }
+      .iact .ctl-label { font-size: min(4.4cqw, 17.5px); }
+      .iact.decline .disc { background: linear-gradient(180deg, #e8262f, #cf1420); }
+      .iact.decline .disc svg { transform: rotate(135deg); }
+      .iact.accept .disc { background: linear-gradient(180deg, #35d95f, #22b84a); animation: ringpulse 1.1s ease-in-out infinite; }
+      @keyframes ringpulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
+      .incoming-extras {
+        display: flex; justify-content: space-between; width: 100%;
+        padding: 0 17cqw; margin-bottom: 9cqw;
+      }
+      .iextra { display: flex; flex-direction: column; align-items: center; gap: 1.4cqw; color: #fff; font-size: min(3.6cqw, 14px); padding: 6px 8px; }
+      .iextra svg { width: min(6.5cqw, 26px); height: auto; }
+
+      /* home indicator */
+      .homebar {
+        position: absolute; left: 50%; transform: translateX(-50%);
+        bottom: calc(2.1cqw + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+        width: min(36cqw, 140px); height: max(5px, 1.35cqw);
+        border-radius: 999px; background: #fff; z-index: 2;
+      }
+
+      /* ---------- Home-screen (standalone) ----------
+         Launched from the home screen, iOS draws the REAL status bar and
+         home indicator over the gradient (black-translucent), so the fake
+         ones hide and the call content sits below the real bar instead.
+         In a browser tab / webview nothing here applies and the fake
+         status bar + home bar stay, exactly as before. */
+      html.standalone .call-screen[data-style="ios"] .statusbar,
+      html.standalone .call-screen[data-style="ios"] .homebar { display: none; }
+      html.standalone .call-screen[data-style="ios"] {
+        padding-top: env(safe-area-inset-top, 0px);
+        /* clear the real home indicator without floating the controls */
+        padding-bottom: max(calc(env(safe-area-inset-bottom, 0px) + 4.5cqw), 12cqw);
+      }
+      html.standalone .setup {
+        padding-top: calc(28px + env(safe-area-inset-top, 0px));
+      }
+      @media (display-mode: standalone) {
+        .call-screen[data-style="ios"] .statusbar,
+        .call-screen[data-style="ios"] .homebar { display: none; }
+        .call-screen[data-style="ios"] {
+          padding-top: env(safe-area-inset-top, 0px);
+          padding-bottom: max(calc(env(safe-area-inset-bottom, 0px) + 4.5cqw), 12cqw);
+        }
+        .setup { padding-top: calc(28px + env(safe-area-inset-top, 0px)); }
+      }
+
+      /* Android flavour */
+      .call-screen[data-style="android"] {
+        background: linear-gradient(180deg, #20242b 0%, #12151a 100%);
+        padding: calc(20px + env(safe-area-inset-top,0px)) 0 calc(26px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+      }
+      .call-screen[data-style="android"] .statusbar,
+      .call-screen[data-style="android"] .homebar { display: none; }
+      .call-screen[data-style="android"] .avatar { display: flex; width: 104px; height: 104px; font-size: 40px; }
+      .call-screen[data-style="android"] .call-head,
+      .call-screen[data-style="android"] .incoming-head { margin-top: 6px; }
+      .call-screen[data-style="android"] .caller-name { font-size: 32px; font-weight: 500; }
+      .call-screen[data-style="android"] .caller-status { font-size: 17px; }
+      .call-screen[data-style="android"] .controls {
+        background: rgba(255,255,255,.07); border-radius: 34px;
+        padding: 22px 12px 16px; margin: 0 18px; width: auto; row-gap: 20px;
+      }
+      .call-screen[data-style="android"] .ctl .disc { width: 58px; height: 58px; background: rgba(255,255,255,.13); border: 0; }
+      .call-screen[data-style="android"] .ctl[aria-pressed="true"] .disc { background: #fff; color: #111; }
+      .call-screen[data-style="android"] .ctl .ctl-label { font-size: 13px; }
+      .call-screen[data-style="android"] .ctl.end-ctl .disc {
+        width: 104px; height: 56px; border-radius: 999px; background: var(--red);
+      }
+      .call-screen[data-style="android"].video .avatar { width: 160px; height: 160px; }
+
+      /* waiting / lock-screen look */
+      .waiting {
+        color: #fff; text-align: center;
+        position: fixed; inset: 0; z-index: 50;
+        width: 100vw; max-width: none;
+        height: 100vh; height: 100svh; height: 100dvh;
+        min-height: 100vh; min-height: 100svh; min-height: 100dvh;
+        margin: 0; border: 0; border-radius: 0; box-shadow: none;
+        overflow: hidden;
+        touch-action: none; overscroll-behavior: none;
+        user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+        background: radial-gradient(120% 90% at 50% 0%, #2c3550 0%, #141824 55%, #0a0c12 100%);
+        padding: calc(70px + env(safe-area-inset-top,0px)) 24px calc(26px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+      }
+      .waiting:fullscreen, .waiting:-webkit-full-screen { width: 100%; height: 100%; }
+      .waiting .date { font-size: 19px; font-weight: 600; color: rgba(255,255,255,.85); margin: 0; }
+      .waiting .clock { font-size: 86px; font-weight: 800; letter-spacing: -.03em; margin: 2px 0 0; line-height: 1.05; font-variant-numeric: tabular-nums; }
+      .waiting .hint { color: rgba(255,255,255,.55); font-size: 14px; margin-top: 14px; }
+      .waiting .cancel {
+        align-self: center; margin-top: auto; color: rgba(255,255,255,.75);
+        font-size: 15px; font-weight: 600; padding: 12px 26px; border-radius: 999px;
+        background: rgba(255,255,255,.12); min-height: 46px;
+      }
+      .waiting .countdown { color: rgba(255,255,255,.55); font-size: 14px; margin-top: 12px; font-variant-numeric: tabular-nums; }
+
+      /* ended */
+      .ended { align-items: center; text-align: center; padding: 80px 24px calc(30px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); }
+      .ended .avatar { display: flex; margin-top: 10px; }
+      .ended h2 { font-size: 30px; margin: 0 0 6px; letter-spacing: -.02em; overflow-wrap: anywhere; }
+      .ended .dur { color: var(--muted); font-size: 17px; margin: 0; }
+      .ended .actions { width: 100%; max-width: 360px; margin-top: auto; display: flex; flex-direction: column; gap: 12px; }
+      .ended .again {
+        height: 58px; border-radius: 999px; background: var(--green); color: #fff;
+        font-size: 18px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 9px;
+      }
+      .ended .again svg { width: 22px; height: 22px; }
+      .ended .done { height: 54px; border-radius: 999px; background: var(--card-2); font-size: 17px; font-weight: 700; }
+
+      @media (prefers-reduced-motion: reduce) {
+        .iact.accept .disc, .field input.shake { animation: none; }
+        * { transition: none !important; }
+      }
+      @media (min-width: 620px) {
+        .app { padding: 26px 0; }
+        .view { min-height: calc(100dvh - 52px); border-radius: 40px; overflow: hidden; box-shadow: 0 24px 70px rgba(0,0,0,.22); }
+        .setup { background: var(--bg); }
+        /* …but a call is never a framed mockup, at any width */
+        .view.call-screen, .view.waiting {
+          min-height: 100vh; min-height: 100svh; min-height: 100dvh;
+          border-radius: 0; box-shadow: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+
+      <!-- ===== Setup ===== -->
+      <main class="view setup active" id="setupView">
+        <h1>Look busy.<br />Escape politely.</h1>
+        <p class="lede">Type a name, tap call, and hold the phone to your ear. It rings, connects, and counts the time — just like the real thing.</p>
+
+        <section class="card" aria-label="Call setup">
+          <div class="field">
+            <label for="nameInput">Who are you calling?</label>
+            <input id="nameInput" type="text" placeholder="e.g. Mom" autocomplete="off" autocapitalize="words" maxlength="40" />
+          </div>
+          <div class="chips" id="quickChips" aria-label="Quick picks">
+            <button type="button" class="chip">Mom</button>
+            <button type="button" class="chip">Dad</button>
+            <button type="button" class="chip">Boss</button>
+            <button type="button" class="chip">Delivery</button>
+            <button type="button" class="chip">Bank</button>
+            <button type="button" class="chip">Work</button>
+          </div>
+          <div class="field">
+            <label for="subInput">Label under the name</label>
+            <input id="subInput" type="text" placeholder="mobile" autocomplete="off" maxlength="30" />
+          </div>
+
+          <p class="row-label">Looks like</p>
+          <div class="segmented" id="styleSeg" role="group" aria-label="Phone style">
+            <button type="button" data-value="ios" aria-pressed="true">iPhone</button>
+            <button type="button" data-value="android" aria-pressed="false">Android</button>
+          </div>
+
+          <p class="row-label">They pick up after</p>
+          <div class="segmented" id="connectSeg" role="group" aria-label="Time before they pick up">
+            <button type="button" data-value="2" aria-pressed="false">2 sec</button>
+            <button type="button" data-value="4" aria-pressed="true">4 sec</button>
+            <button type="button" data-value="7" aria-pressed="false">7 sec</button>
+            <button type="button" data-value="12" aria-pressed="false">12 sec</button>
+          </div>
+
+          <label class="switch-row" for="soundToggle">
+            <span>
+              <span class="t">Ringing sound</span>
+              <span class="s" style="display:block">Soft ringback while it “rings”. Off is safer in a quiet room.</span>
+            </span>
+            <span class="switch">
+              <input type="checkbox" id="soundToggle" />
+              <span class="track"></span>
+            </span>
+          </label>
+
+          <button type="button" class="call-btn" id="callBtn">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.4 21 3 13.6 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2Z"/></svg>
+            Call
+          </button>
+        </section>
+
+        <section class="card incoming-card" aria-label="Incoming call">
+          <h2>Or let them call you</h2>
+          <p>Pick a delay, put the phone down, and it “rings” on its own. Perfect mid-conversation exit.</p>
+          <p class="row-label">Ring in</p>
+          <div class="segmented" id="delaySeg" role="group" aria-label="Incoming call delay">
+            <button type="button" data-value="0" aria-pressed="false">Now</button>
+            <button type="button" data-value="10" aria-pressed="true">10 sec</button>
+            <button type="button" data-value="30" aria-pressed="false">30 sec</button>
+            <button type="button" data-value="60" aria-pressed="false">1 min</button>
+            <button type="button" data-value="120" aria-pressed="false">2 min</button>
+          </div>
+          <button type="button" class="incoming-btn" id="incomingBtn">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 15.5c-.78 0-1.55-.13-2.28-.36a1 1 0 0 0-.93.22l-2.2 2.2a15.05 15.05 0 0 1-6.59-6.59l2.2-2.2a1 1 0 0 0 .24-1.02A11.4 11.4 0 0 1 9.5 4a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1c0 9.6 7.4 17 17 17a1 1 0 0 0 1-1v-3.5a1 1 0 0 0-1-1Z" opacity=".35"/><path d="M19 12h2a9 9 0 0 0-9-9v2a7 7 0 0 1 7 7Zm-4 0h2a5 5 0 0 0-5-5v2a3 3 0 0 1 3 3Z"/></svg>
+            Schedule the call
+          </button>
+        </section>
+
+        <section class="card lines" aria-label="Things to say">
+          <h2>Things to say into the void</h2>
+          <ul>
+            <li><b>“Hey, yeah — I’m just heading out now.”</b></li>
+            <li><b>“No no, tell me. I’ve got two minutes.”</b> <span>(then walk away slowly)</span></li>
+            <li><b>“Mm-hmm. Mm-hmm. Okay, send me the details.”</b></li>
+            <li><b>“Sorry, you’re breaking up — let me step outside.”</b></li>
+          </ul>
+        </section>
+
+        <p class="foot-note">Keep this page open while you “talk”.<br />Nobody is actually being called.</p>
+      </main>
+
+      <!-- ===== Waiting (lock-screen look) ===== -->
+      <section class="view waiting" id="waitingView" aria-label="Waiting for the call">
+        <p class="date" id="waitDate"></p>
+        <p class="clock" id="waitClock"></p>
+        <p class="hint">Your call is on its way…</p>
+        <p class="countdown" id="waitCountdown"></p>
+        <button type="button" class="cancel" id="cancelWaitBtn">Cancel</button>
+      </section>
+
+      <!-- ===== Incoming ===== -->
+      <section class="view call-screen" id="incomingView" data-style="ios" aria-label="Incoming call">
+        <div class="statusbar" aria-hidden="true">
+          <span class="sb-time">9:57</span>
+          <span class="island"></span>
+          <span class="sb-right">
+            <svg class="sb-signal" viewBox="0 0 18 12" fill="#fff"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" opacity=".45"/><rect x="10" y="3" width="3" height="9" rx="1" opacity=".45"/><rect x="15" y="0.5" width="3" height="11.5" rx="1" opacity=".45"/></svg>
+            <svg class="sb-wifi" viewBox="0 0 24 18" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M2.5 6.2a15 15 0 0 1 19 0"/><path d="M5.6 9.7a10.4 10.4 0 0 1 12.8 0"/><path d="M8.7 13.1a5.8 5.8 0 0 1 6.6 0"/><circle cx="12" cy="16.2" r="1.5" fill="#fff" stroke="none"/></svg>
+            <span class="battery low"><span class="batt-fill"></span><span class="batt-num">13</span></span>
+          </span>
+        </div>
+        <div class="avatar" id="inAvatar">?</div>
+        <div class="incoming-head">
+          <h2 class="caller-name" id="inName">Mom</h2>
+          <p class="caller-status" id="inSub">mobile</p>
+        </div>
+        <div class="spacer"></div>
+        <div class="incoming-extras">
+          <button type="button" class="iextra" id="remindBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2.5h6"/></svg>
+            Remind Me
+          </button>
+          <button type="button" class="iextra" id="messageBtn">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 3h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H9l-5 4.5V4a1 1 0 0 1 1-1Z"/></svg>
+            Message
+          </button>
+        </div>
+        <div class="incoming-actions">
+          <button type="button" class="iact decline" id="declineBtn" aria-label="Decline call">
+            <span class="disc"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.4 21 3 13.6 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2Z"/></svg></span>
+            <span class="ctl-label">Decline</span>
+          </button>
+          <button type="button" class="iact accept" id="acceptBtn" aria-label="Accept call">
+            <span class="disc"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.4 21 3 13.6 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2Z"/></svg></span>
+            <span class="ctl-label">Accept</span>
+          </button>
+        </div>
+        <div class="homebar" aria-hidden="true"></div>
+      </section>
+
+      <!-- ===== In call ===== -->
+      <section class="view call-screen" id="callView" data-style="ios" aria-label="Call in progress">
+        <div class="statusbar" aria-hidden="true">
+          <span class="sb-time">9:57</span>
+          <span class="island"></span>
+          <span class="sb-right">
+            <svg class="sb-signal" viewBox="0 0 18 12" fill="#fff"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" opacity=".45"/><rect x="10" y="3" width="3" height="9" rx="1" opacity=".45"/><rect x="15" y="0.5" width="3" height="11.5" rx="1" opacity=".45"/></svg>
+            <svg class="sb-wifi" viewBox="0 0 24 18" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M2.5 6.2a15 15 0 0 1 19 0"/><path d="M5.6 9.7a10.4 10.4 0 0 1 12.8 0"/><path d="M8.7 13.1a5.8 5.8 0 0 1 6.6 0"/><circle cx="12" cy="16.2" r="1.5" fill="#fff" stroke="none"/></svg>
+            <span class="battery low"><span class="batt-fill"></span><span class="batt-num">13</span></span>
+          </span>
+        </div>
+        <div class="self-view" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8.5" r="4"/><path d="M4 20.5c1.2-3.6 4.3-5.5 8-5.5s6.8 1.9 8 5.5v.5H4v-.5Z"/></svg>
+        </div>
+        <div class="avatar" id="callAvatar">?</div>
+        <div class="call-head">
+          <p class="caller-status" id="callStatus">Calling mobile...</p>
+          <h2 class="caller-name" id="callName">Mom</h2>
+        </div>
+        <div class="spacer"></div>
+
+        <div class="more-menu" id="moreMenu" aria-label="More options">
+          <button type="button" id="addBtn" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            Add call
+          </button>
+          <button type="button" id="contactsBtn" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4 20.5c1.2-3.6 4.3-5.5 8-5.5s6.8 1.9 8 5.5v.5H4v-.5Z"/></svg>
+            Contacts
+          </button>
+        </div>
+
+        <div class="controls" id="controls">
+          <button type="button" class="ctl audio" id="speakerBtn" aria-pressed="true" aria-label="Audio">
+            <span class="disc"><svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><path d="M14.5 7C10.4 7 7 10.4 7 14.7c0 3.2 1.9 5.9 4.6 7V37a3.2 3.2 0 0 0 6.4 0V21.7c2.7-1.1 4.6-3.8 4.6-7C22.6 10.4 18.6 7 14.5 7Z"/><path d="M33.5 7c4.1 0 7.5 3.4 7.5 7.7 0 3.2-1.9 5.9-4.6 7V37a3.2 3.2 0 0 1-6.4 0V21.7c-2.7-1.1-4.6-3.8-4.6-7C25.4 10.4 29.4 7 33.5 7Z"/><circle cx="11.6" cy="13.4" r="1.7" fill="#e9f4f8"/><circle cx="36.4" cy="13.4" r="1.7" fill="#e9f4f8"/></svg></span>
+            <span class="ctl-label">Audio</span>
+          </button>
+          <button type="button" class="ctl facetime" id="videoBtn" aria-pressed="false" aria-label="FaceTime">
+            <span class="disc"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.5 7.5A2.5 2.5 0 0 1 5 5h8a2.5 2.5 0 0 1 2.5 2.5v9A2.5 2.5 0 0 1 13 19H5a2.5 2.5 0 0 1-2.5-2.5v-9ZM17 10.4l4.5-2.9v9L17 13.6v-3.2Z"/></svg></span>
+            <span class="ctl-label">FaceTime</span>
+          </button>
+          <button type="button" class="ctl" id="muteBtn" aria-pressed="false" aria-label="Mute">
+            <span class="disc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.8" width="6" height="11" rx="3"/><path d="M5.6 11a6.4 6.4 0 0 0 12.8 0M12 17.4V21M8.6 21h6.8"/><path d="M4.2 3.8 19.8 20.2" stroke-width="1.9"/></svg></span>
+            <span class="ctl-label">Mute</span>
+          </button>
+          <button type="button" class="ctl" id="moreBtn" aria-pressed="false" aria-label="More">
+            <span class="disc"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="4.8" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19.2" cy="12" r="1.9"/></svg></span>
+            <span class="ctl-label">More</span>
+          </button>
+          <span id="endSlot" style="display:contents">
+            <button type="button" class="ctl end-ctl" id="endBtn" aria-label="End call">
+              <span class="disc"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.4 21 3 13.6 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2Z"/></svg></span>
+              <span class="ctl-label">End</span>
+            </button>
+          </span>
+          <button type="button" class="ctl" id="keypadBtn" aria-pressed="false" aria-label="Keypad">
+            <span class="disc"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="5.5" r="1.9"/><circle cx="12" cy="5.5" r="1.9"/><circle cx="18.5" cy="5.5" r="1.9"/><circle cx="5.5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.5" cy="12" r="1.9"/><circle cx="5.5" cy="18.5" r="1.9"/><circle cx="12" cy="18.5" r="1.9"/><circle cx="18.5" cy="18.5" r="1.9"/></svg></span>
+            <span class="ctl-label">Keypad</span>
+          </button>
+        </div>
+
+        <div class="keypad" id="keypad">
+          <div class="keypad-display" id="keypadDisplay" aria-live="polite"></div>
+          <div class="keys" id="keys"></div>
+          <div class="keypad-foot">
+            <span id="keypadEndSlot"></span>
+            <button type="button" class="hide-keypad" id="hideKeypadBtn">Hide</button>
+          </div>
+        </div>
+
+        <div class="homebar" aria-hidden="true"></div>
+      </section>
+
+      <!-- ===== Ended ===== -->
+      <section class="view ended" id="endedView" aria-label="Call ended">
+        <div class="avatar" id="endedAvatar">?</div>
+        <h2 id="endedName">Mom</h2>
+        <p class="dur" id="endedDur">Call ended · 0:00</p>
+        <div class="actions">
+          <button type="button" class="again" id="againBtn">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.4 21 3 13.6 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2Z"/></svg>
+            Call again
+          </button>
+          <button type="button" class="done" id="doneBtn">Done</button>
+        </div>
+      </section>
+
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+        var $ = function (id) { return document.getElementById(id); };
+
+        var views = {
+          setup: $("setupView"), waiting: $("waitingView"),
+          incoming: $("incomingView"), call: $("callView"), ended: $("endedView")
+        };
+        function show(name) {
+          Object.keys(views).forEach(function (k) {
+            views[k].classList.toggle("active", k === name);
+          });
+          var immersive = name === "call" || name === "incoming" || name === "waiting";
+          document.documentElement.classList.toggle("in-call", immersive);
+          document.body.classList.toggle("in-call", immersive);
+          paintStatusBars();
+          window.scrollTo(0, 0);
+        }
+
+        /* ----- real fullscreen, best effort -----
+           Asked for inside the tap handler so the browser counts it as a
+           user gesture. iPhone Safari and some in-app webviews refuse —
+           that's fine, the fixed edge-to-edge layout already fills the
+           whole viewport without it. */
+        function enterFullscreen(el) {
+          if (!el) return;
+          try {
+            if (document.fullscreenElement === el || document.webkitFullscreenElement === el) return;
+            var req = el.requestFullscreen || el.webkitRequestFullscreen;
+            if (!req) return;
+            var retryPlain = function () {
+              try {
+                var q = req.call(el);
+                if (q && q.catch) q.catch(function () {});
+              } catch (e) {}
+            };
+            var p;
+            try { p = req.call(el, { navigationUI: "hide" }); }
+            catch (e) { retryPlain(); return; }
+            if (p && p.catch) p.catch(retryPlain);
+          } catch (e) {}
+        }
+        /* iOS pinch-zoom gesture: swallow it while a call is up */
+        document.addEventListener("gesturestart", function (e) {
+          if (document.body.classList.contains("in-call")) e.preventDefault();
+        }, { passive: false });
+        function exitFullscreen() {
+          try {
+            if (document.fullscreenElement && document.exitFullscreen) {
+              var p = document.exitFullscreen();
+              if (p && p.catch) p.catch(function () {});
+            } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+              document.webkitExitFullscreen();
+            }
+          } catch (e) {}
+        }
+
+        /* ----- status bar: real clock, real battery when the browser shares it ----- */
+        function paintStatusBars() {
+          var now = new Date();
+          var h = now.getHours() % 12; if (h === 0) h = 12;
+          var t = h + ":" + String(now.getMinutes()).padStart(2, "0");
+          Array.prototype.forEach.call(document.querySelectorAll(".sb-time"), function (el) {
+            el.textContent = t;
+          });
+        }
+        paintStatusBars();
+        setInterval(paintStatusBars, 10000);
+        if (navigator.getBattery) {
+          navigator.getBattery().then(function (batt) {
+            var paint = function () {
+              var pct = Math.round(batt.level * 100);
+              Array.prototype.forEach.call(document.querySelectorAll(".battery"), function (el) {
+                el.style.setProperty("--batt", pct + "%");
+                el.classList.toggle("low", pct <= 20);
+                el.querySelector(".batt-num").textContent = pct;
+              });
+            };
+            paint();
+            batt.addEventListener("levelchange", paint);
+          }).catch(function () {});
+        }
+
+        /* ----- state ----- */
+        var state = {
+          name: "", sub: "mobile", style: "ios",
+          connectAfter: 4, delay: 10, sound: false,
+          connectedAt: null, lastDuration: 0, lastMode: "outgoing"
+        };
+        var timers = { connect: null, tick: null, wait: null, vibrate: null };
+
+        /* ----- segmented controls ----- */
+        function segmented(id, onPick) {
+          var box = $(id);
+          box.addEventListener("click", function (e) {
+            var btn = e.target.closest("button");
+            if (!btn) return;
+            Array.prototype.forEach.call(box.querySelectorAll("button"), function (b) {
+              b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+            });
+            onPick(btn.getAttribute("data-value"));
+          });
+        }
+        segmented("styleSeg", function (v) { state.style = v; });
+        segmented("connectSeg", function (v) { state.connectAfter = parseInt(v, 10); });
+        segmented("delaySeg", function (v) { state.delay = parseInt(v, 10); });
+
+        $("quickChips").addEventListener("click", function (e) {
+          var btn = e.target.closest("button");
+          if (!btn) return;
+          $("nameInput").value = btn.textContent.trim();
+          $("nameInput").classList.remove("shake");
+        });
+        $("nameInput").addEventListener("keydown", function (e) {
+          if (e.key === "Enter") startOutgoing();
+        });
+
+        /* ----- identity / avatar ----- */
+        function readIdentity() {
+          var name = $("nameInput").value.trim();
+          if (!name) {
+            var input = $("nameInput");
+            input.classList.remove("shake");
+            void input.offsetWidth;
+            input.classList.add("shake");
+            input.focus();
+            return false;
+          }
+          state.name = name;
+          state.sub = $("subInput").value.trim() || "mobile";
+          state.sound = $("soundToggle").checked;
+          return true;
+        }
+        function initials(name) {
+          var parts = name.replace(/[^\p{L}\p{N} ]/gu, " ").trim().split(/\s+/).filter(Boolean);
+          if (!parts.length) return "?";
+          if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase();
+          return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+        }
+        function paintIdentity() {
+          var hue = 0;
+          for (var i = 0; i < state.name.length; i++) hue = (hue * 31 + state.name.charCodeAt(i)) % 360;
+          var av1 = "hsl(" + hue + ",45%,52%)", av2 = "hsl(" + ((hue + 40) % 360) + ",50%,32%)";
+          ["inAvatar", "callAvatar", "endedAvatar"].forEach(function (id) {
+            var el = $(id);
+            el.textContent = initials(state.name);
+            el.style.setProperty("--av1", av1);
+            el.style.setProperty("--av2", av2);
+          });
+          views.incoming.setAttribute("data-style", state.style);
+          views.call.setAttribute("data-style", state.style);
+          $("inName").textContent = state.name;
+          $("inSub").textContent = state.sub;
+          $("callName").textContent = state.name;
+          $("endedName").textContent = state.name;
+        }
+
+        /* ----- audio (all synthesized, starts on a tap) ----- */
+        var audioCtx = null, ringNodes = [], ringTimer = null;
+        function ensureAudio() {
+          if (!state.sound) return null;
+          try {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === "suspended") audioCtx.resume();
+            return audioCtx;
+          } catch (e) { return null; }
+        }
+        function tone(freq, start, dur, gainVal, type) {
+          var ctx = audioCtx; if (!ctx) return;
+          var osc = ctx.createOscillator(), g = ctx.createGain();
+          osc.type = type || "sine"; osc.frequency.value = freq;
+          g.gain.setValueAtTime(0, start);
+          g.gain.linearRampToValueAtTime(gainVal, start + 0.02);
+          g.gain.setValueAtTime(gainVal, start + Math.max(0.02, dur - 0.05));
+          g.gain.linearRampToValueAtTime(0, start + dur);
+          osc.connect(g); g.connect(ctx.destination);
+          osc.start(start); osc.stop(start + dur + 0.05);
+          ringNodes.push(osc);
+        }
+        function stopRinging() {
+          if (ringTimer) { clearInterval(ringTimer); ringTimer = null; }
+          ringNodes.forEach(function (n) { try { n.stop(); } catch (e) {} });
+          ringNodes = [];
+          if (timers.vibrate) { clearInterval(timers.vibrate); timers.vibrate = null; }
+          if (navigator.vibrate) navigator.vibrate(0);
+        }
+        /* outgoing ringback: 440+480 Hz, 2s on / 4s off */
+        function startRingback() {
+          if (!ensureAudio()) return;
+          var burst = function () {
+            if (!audioCtx) return;
+            var t = audioCtx.currentTime + 0.03;
+            tone(440, t, 1.8, 0.028); tone(480, t, 1.8, 0.028);
+          };
+          burst();
+          ringTimer = setInterval(burst, 4000);
+        }
+        /* incoming ringtone: soft marimba-ish arpeggio + vibration */
+        function startRingtone() {
+          if (navigator.vibrate) {
+            navigator.vibrate([700, 500, 700, 1600]);
+            timers.vibrate = setInterval(function () { navigator.vibrate([700, 500, 700, 1600]); }, 3500);
+          }
+          if (!ensureAudio()) return;
+          var notes = [659.25, 783.99, 1046.5, 783.99, 880, 1046.5, 1318.5, 1046.5];
+          var play = function () {
+            if (!audioCtx) return;
+            var t = audioCtx.currentTime + 0.03;
+            notes.forEach(function (f, i) { tone(f, t + i * 0.19, 0.5, 0.055, "triangle"); });
+          };
+          play();
+          ringTimer = setInterval(play, 3000);
+        }
+        var DTMF = { "1":[697,1209],"2":[697,1336],"3":[697,1477],"4":[770,1209],"5":[770,1336],"6":[770,1477],"7":[852,1209],"8":[852,1336],"9":[852,1477],"*":[941,1209],"0":[941,1336],"#":[941,1477] };
+        function dtmf(d) {
+          if (!state.sound || !ensureAudio() || !DTMF[d]) return;
+          var t = audioCtx.currentTime + 0.01;
+          tone(DTMF[d][0], t, 0.16, 0.04); tone(DTMF[d][1], t, 0.16, 0.04);
+        }
+
+        /* ----- call timer ----- */
+        function fmt(sec) {
+          sec = Math.max(0, Math.floor(sec));
+          var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+          var mm = h ? String(m).padStart(2, "0") : String(m);
+          var ss = String(s).padStart(2, "0");
+          return h ? h + ":" + mm + ":" + ss : mm + ":" + ss;
+        }
+        function fmtPadded(sec) {
+          sec = Math.max(0, Math.floor(sec));
+          var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+          if (h) return h + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+          return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+        }
+        function startTicking() {
+          stopTicking();
+          var update = function () {
+            if (state.connectedAt) {
+              $("callStatus").textContent = fmtPadded((Date.now() - state.connectedAt) / 1000);
+            }
+          };
+          update();
+          timers.tick = setInterval(update, 250);
+        }
+        function stopTicking() { if (timers.tick) { clearInterval(timers.tick); timers.tick = null; } }
+
+        /* ----- in-call controls reset ----- */
+        function moveEnd(toKeypad) {
+          var slot = toKeypad ? $("keypadEndSlot") : $("endSlot");
+          slot.appendChild($("endBtn"));
+        }
+        function resetControls() {
+          ["muteBtn", "addBtn", "videoBtn", "contactsBtn", "keypadBtn", "moreBtn"].forEach(function (id) {
+            $(id).setAttribute("aria-pressed", "false");
+          });
+          /* Audio starts on the pale filled disc, like the reference */
+          $("speakerBtn").setAttribute("aria-pressed", "true");
+          views.call.classList.remove("video");
+          $("keypad").classList.remove("open");
+          $("moreMenu").classList.remove("open");
+          $("controls").style.display = "";
+          $("keypadDisplay").textContent = "";
+          moveEnd(false);
+        }
+
+        /* ----- outgoing ----- */
+        function startOutgoing() {
+          if (!readIdentity()) return;
+          state.lastMode = "outgoing";
+          paintIdentity();
+          resetControls();
+          state.connectedAt = null;
+          show("call");
+          enterFullscreen(views.call);
+          $("callStatus").textContent = "Calling " + state.sub + "...";
+          startRingback();
+          timers.connect = setTimeout(connect, state.connectAfter * 1000);
+        }
+        function connect() {
+          stopRinging();
+          state.connectedAt = Date.now();
+          startTicking();
+          if (navigator.vibrate) navigator.vibrate(35);
+        }
+
+        /* ----- incoming ----- */
+        function startIncomingFlow() {
+          if (!readIdentity()) return;
+          state.lastMode = "incoming";
+          paintIdentity();
+          ensureAudio(); /* unlock audio on this tap so the ring can play later */
+          if (state.delay <= 0) { ringNow(true); return; }
+          show("waiting");
+          /* Fullscreen the page now, while we still have the tap: when the
+             call "arrives" later there is no gesture left to ask with, and
+             a page-level fullscreen survives waiting -> incoming -> call. */
+          enterFullscreen(document.documentElement);
+          var endsAt = Date.now() + state.delay * 1000;
+          var paint = function () {
+            var now = new Date();
+            $("waitDate").textContent = now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+            var h = now.getHours() % 12; if (h === 0) h = 12;
+            $("waitClock").textContent = h + ":" + String(now.getMinutes()).padStart(2, "0");
+            var left = Math.ceil((endsAt - Date.now()) / 1000);
+            $("waitCountdown").textContent = left > 0 ? "ringing in " + fmt(left) : "";
+            if (left <= 0) { clearInterval(timers.wait); timers.wait = null; ringNow(); }
+          };
+          paint();
+          timers.wait = setInterval(paint, 250);
+        }
+        function ringNow(fromTap) {
+          resetControls();
+          state.connectedAt = null;
+          show("incoming");
+          /* Only ask when this ring came from a tap; a delayed ring either
+             already has the page fullscreen or can't get it — asking anyway
+             would just be refused. */
+          if (fromTap) enterFullscreen(views.incoming);
+          startRingtone();
+        }
+
+        /* ----- ending ----- */
+        function endCall(declined) {
+          stopRinging();
+          stopTicking();
+          if (timers.connect) { clearTimeout(timers.connect); timers.connect = null; }
+          var dur = state.connectedAt ? (Date.now() - state.connectedAt) / 1000 : 0;
+          state.lastDuration = dur;
+          state.connectedAt = null;
+          $("endedDur").textContent = declined
+            ? "Call declined"
+            : (dur >= 1 ? "Call ended · " + fmt(dur) : "Call ended");
+          exitFullscreen();
+          show("ended");
+        }
+
+        /* ----- wiring ----- */
+        $("callBtn").addEventListener("click", startOutgoing);
+        $("incomingBtn").addEventListener("click", startIncomingFlow);
+        $("cancelWaitBtn").addEventListener("click", function () {
+          if (timers.wait) { clearInterval(timers.wait); timers.wait = null; }
+          exitFullscreen();
+          show("setup");
+        });
+        $("acceptBtn").addEventListener("click", function () {
+          stopRinging();
+          show("call");
+          enterFullscreen(views.call);
+          connect();
+        });
+        $("declineBtn").addEventListener("click", function () { endCall(true); });
+        $("remindBtn").addEventListener("click", function () { endCall(true); });
+        $("messageBtn").addEventListener("click", function () { endCall(true); });
+        $("endBtn").addEventListener("click", function () { endCall(false); });
+        $("againBtn").addEventListener("click", function () {
+          if (state.lastMode === "incoming") { ringNow(true); } else { startOutgoing(); }
+        });
+        $("doneBtn").addEventListener("click", function () { show("setup"); });
+
+        function toggle(id, onChange) {
+          $(id).addEventListener("click", function () {
+            var btn = $(id);
+            var on = btn.getAttribute("aria-pressed") !== "true";
+            btn.setAttribute("aria-pressed", on ? "true" : "false");
+            if (onChange) onChange(on);
+          });
+        }
+        toggle("muteBtn");
+        toggle("speakerBtn");
+        toggle("addBtn");
+        toggle("contactsBtn");
+        toggle("videoBtn", function (on) { views.call.classList.toggle("video", on); });
+        toggle("moreBtn", function (on) { $("moreMenu").classList.toggle("open", on); });
+        toggle("keypadBtn", function (on) {
+          $("keypad").classList.toggle("open", on);
+          $("controls").style.display = on ? "none" : "";
+          $("moreMenu").classList.remove("open");
+          $("moreBtn").setAttribute("aria-pressed", "false");
+          moveEnd(on);
+        });
+        $("hideKeypadBtn").addEventListener("click", function () {
+          $("keypad").classList.remove("open");
+          $("controls").style.display = "";
+          $("keypadBtn").setAttribute("aria-pressed", "false");
+          moveEnd(false);
+        });
+
+        /* keypad keys */
+        var keyDefs = [["1",""],["2","ABC"],["3","DEF"],["4","GHI"],["5","JKL"],["6","MNO"],["7","PQRS"],["8","TUV"],["9","WXYZ"],["*",""],["0","+"],["#",""]];
+        var keysBox = $("keys");
+        keyDefs.forEach(function (def) {
+          var b = document.createElement("button");
+          b.type = "button"; b.className = "key";
+          b.setAttribute("aria-label", "Key " + def[0]);
+          b.innerHTML = '<span class="n">' + def[0] + '</span>' + (def[1] ? '<span class="l">' + def[1] + "</span>" : "");
+          b.addEventListener("click", function () {
+            var disp = $("keypadDisplay");
+            if (disp.textContent.length < 18) disp.textContent += def[0];
+            dtmf(def[0]);
+          });
+          keysBox.appendChild(b);
+        });
+      })();
+    </script>
+  </body>
+</html>
